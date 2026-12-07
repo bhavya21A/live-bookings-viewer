@@ -1,5 +1,26 @@
 import { useEffect, useMemo, useState } from 'react';
-import { io } from 'socket.io-client';
+
+
+const createPreviewBookings = () => Array.from({ length: 14 }, (_, index) => {
+  const createdAt = new Date(Date.now() - index * 11 * 60 * 1000).toISOString();
+  return {
+    id: `BK-${String(10482 - index).padStart(5, '0')}`,
+    venueName: [ 'The Olive Room', 'Northstar Kitchen', 'Juniper House', 'Copper & Thyme', 'The Glasshouse' ][index % 5],
+    partySize: [2, 4, 3, 6, 2, 5, 1][index % 7],
+    createdAt,
+    time: new Date(createdAt).toLocaleTimeString(),
+    source: 'preview'
+  };
+});
+
+const createPreviewActivity = (items) => items.slice(0, 8).map((booking) => ({
+  id: `ACT-${booking.id}`,
+  type: 'booking.created',
+  message: 'New preview booking received',
+  bookingId: booking.id,
+  venueName: booking.venueName,
+  createdAt: booking.createdAt
+}));
 
 const navItems = [
   { id: 'overview', label: 'Overview', icon: '◫' },
@@ -107,9 +128,9 @@ function TrendChart({ bookings }) {
 
 export default function App() {
   const [page, setPage] = useState('overview');
-  const [bookings, setBookings] = useState([]);
-  const [activity, setActivity] = useState([]);
-  const [connected, setConnected] = useState(false);
+  const [bookings, setBookings] = useState(() => createPreviewBookings());
+  const [activity, setActivity] = useState(() => createPreviewActivity(createPreviewBookings()));
+  const [connected] = useState(false);
   const [theme, setTheme] = useState(() => localStorage.getItem('booking-theme') || 'light');
   const [search, setSearch] = useState('');
   const [sort, setSort] = useState('newest');
@@ -123,24 +144,29 @@ export default function App() {
   }, [theme]);
 
   useEffect(() => {
-    fetch('/api/bookings').then((response) => response.ok ? response.json() : Promise.reject())
-      .then((data) => setBookings(data.bookings || [])).catch(() => {});
-    fetch('/api/activity').then((response) => response.ok ? response.json() : Promise.reject())
-      .then((data) => setActivity(data.activity || [])).catch(() => {});
-
-    const socket = io();
-    socket.on('connect', () => setConnected(true));
-    socket.on('disconnect', () => setConnected(false));
-    socket.on('connect_error', () => setConnected(false));
-    socket.on('bookings:snapshot', (items) => setBookings(items));
-    socket.on('activity:snapshot', (items) => setActivity(items));
-    socket.on('new-booking', (booking) => {
-      setBookings((current) => current.some((item) => item.id === booking.id) ? current : [booking, ...current]);
-    });
-    socket.on('activity:new', (event) => {
-      setActivity((current) => current.some((item) => item.id === event.id) ? current : [event, ...current].slice(0, 100));
-    });
-    return () => socket.disconnect();
+    const interval = window.setInterval(() => {
+      const createdAt = new Date().toISOString();
+      const sequence = Date.now().toString().slice(-5);
+      const booking = {
+        id: `BK-${sequence}`,
+        venueName: `Venue ${Math.floor(Math.random() * 10) + 1}`,
+        partySize: Math.floor(Math.random() * 8) + 1,
+        createdAt,
+        time: new Date(createdAt).toLocaleTimeString(),
+        source: 'preview'
+      };
+      const event = {
+        id: `ACT-${booking.id}`,
+        type: 'booking.created',
+        message: 'New preview booking received',
+        bookingId: booking.id,
+        venueName: booking.venueName,
+        createdAt
+      };
+      setBookings((current) => [booking, ...current].slice(0, 100));
+      setActivity((current) => [event, ...current].slice(0, 100));
+    }, 8000);
+    return () => window.clearInterval(interval);
   }, []);
 
   const filteredBookings = useMemo(() => {
@@ -177,8 +203,8 @@ export default function App() {
           ))}
         </nav>
         <div className="sidebar-bottom">
-          <div className="demo-card"><span className="demo-pulse" /><div><strong>Demo environment</strong><small>Simulated booking stream</small></div></div>
-          <div className="profile"><div className="avatar">B</div><div><strong>Workspace</strong><small>Local preview</small></div><span className="profile-more">···</span></div>
+          <div className="demo-card"><span className="demo-pulse" /><div><strong>Demo environment</strong><small>Browser-based preview simulation</small></div></div>
+          <div className="profile"><div className="avatar">B</div><div><strong>Workspace</strong><small>Cloudflare preview</small></div><span className="profile-more">···</span></div>
         </div>
       </aside>
 
@@ -186,7 +212,7 @@ export default function App() {
         <header className="topbar">
           <div className="breadcrumb"><span>Workspace</span><b>/</b><strong>{title}</strong></div>
           <div className="top-actions">
-            <div className={connected ? 'connection online' : 'connection offline'}><span />{connected ? 'Live connection' : 'Reconnecting'}</div>
+            <div className={connected ? 'connection online' : 'connection offline'}><span />{connected ? 'Live connection' : 'Preview mode'}</div>
             <button className="theme-toggle" onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')} aria-label="Toggle color theme">{theme === 'light' ? '☾' : '☀'}</button>
           </div>
         </header>
@@ -194,7 +220,7 @@ export default function App() {
         <div className="page-content">
           <div className="page-heading">
             <div><div className="eyebrow">BOOKING OPERATIONS</div><h1>{page === 'overview' ? 'Good to see you.' : title}</h1><p>{page === 'overview' ? 'Here’s what’s happening with your bookings.' : page === 'bookings' ? 'Browse and inspect incoming booking activity.' : page === 'analytics' ? 'A closer look at booking volume and guest activity.' : 'A live timeline of events from your booking stream.'}</p></div>
-            <div className="heading-meta"><span className="live-indicator" /> Live demo data</div>
+            <div className="heading-meta"><span className="live-indicator" /> Interactive preview data</div>
           </div>
 
           {page === 'overview' && <>
