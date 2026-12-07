@@ -6,8 +6,8 @@ const { createBooking } = await import('../server.js');
 
 test('generated demo booking preserves the original fields and adds a reference', () => {
   const booking = createBooking();
-  assert.match(booking.id, /^BK-\\d{5}$/);
-  assert.match(booking.venueName, /^Venue \\d+$/);
+  assert.match(booking.id, /^BK-\d{5}$/);
+  assert.match(booking.venueName, /^Venue \d+$/);
   assert.ok(Number.isInteger(booking.partySize));
   assert.ok(booking.partySize >= 1 && booking.partySize <= 10);
   assert.equal(typeof booking.time, 'string');
